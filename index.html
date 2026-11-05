@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIKZ HD Photo</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #080810;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 650px;
+  margin: auto;
+  padding: 20px;
+}
+
+header {
+  text-align: center;
+  padding: 30px 0;
+}
+
+header h1 {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+header span {
+  color: #a78bfa;
+}
+
+.card {
+  background: #151520;
+  border: 1px solid #292938;
+  border-radius: 18px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 14px;
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid #333344;
+  background: #0c0c15;
+  color: white;
+  font-size: 15px;
+}
+
+button {
+  background: #8b5cf6;
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active {
+  opacity: .7;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.preview img {
+  width: 100%;
+  border-radius: 12px;
+  background: #222;
+}
+
+.label {
+  color: #aaa;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+#status {
+  text-align: center;
+  color: #a78bfa;
+  margin-top: 15px;
+}
+
+footer {
+  text-align: center;
+  color: #777;
+  font-size: 12px;
+  padding: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+  <h1>DIKZ <span>HD PHOTO</span></h1>
+  <p>Enhance your photos • No API • Free</p>
+</header>
+
+<div class="card">
+  <h3>Upload Foto</h3>
+
+  <input type="file" id="upload" accept="image/*">
+
+  <label>Resolusi</label>
+  <select id="scale">
+    <option value="2">2x HD</option>
+    <option value="4">4x Ultra HD</option>
+    <option value="8">8x Maximum</option>
+  </select>
+
+  <label>Ketajaman</label>
+  <input type="range" id="sharp" min="0" max="100" value="30">
+
+  <button id="process">⚡ PROSES HD</button>
+
+  <p id="status">Pilih foto untuk memulai</p>
+</div>
+
+<div class="card">
+  <h3>Preview</h3>
+
+  <div class="preview">
+    <div>
+      <p class="label">ORIGINAL</p>
+      <img id="original" alt="Foto original">
+    </div>
+
+    <div>
+      <p class="label">HD RESULT</p>
+      <img id="result" alt="Hasil HD">
+    </div>
+  </div>
+
+  <button id="download" disabled>
+    DOWNLOAD HD
+  </button>
+</div>
+
+<footer>
+  DIKZ HD PHOTO • 100% Browser Processing
+</footer>
+
+</div>
+
+<script>
+const upload = document.getElementById("upload");
+const scale = document.getElementById("scale");
+const sharp = document.getElementById("sharp");
+const processBtn = document.getElementById("process");
+const downloadBtn = document.getElementById("download");
+const status = document.getElementById("status");
+
+const original = document.getElementById("original");
+const result = document.getElementById("result");
+
+let image = new Image();
+let outputURL = null;
+
+upload.addEventListener("change", function() {
+  const file = upload.files[0];
+
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    status.textContent = "File bukan gambar!";
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    image.onload = function() {
+      original.src = e.target.result;
+      result.src = "";
+      downloadBtn.disabled = true;
+      status.textContent =
+        `Foto ${image.width} x ${image.height} siap`;
+    };
+
+    image.src = e.target.result;
+  };
+
+  reader.readAsDataURL(file);
+});
+
+processBtn.addEventListener("click", async function() {
+  if (!image.src) {
+    status.textContent = "Upload foto dulu!";
+    return;
+  }
+
+  processBtn.disabled = true;
+  status.textContent = "Memproses foto...";
+
+  try {
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    const multiplier = Number(scale.value);
+
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+
+    canvas.width = image.width * multiplier;
+    canvas.height = image.height * multiplier;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    ctx.drawImage(
+      image,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
+
+    const amount = Number(sharp.value);
+
+    if (amount > 0) {
+      const pixels = ctx.getImageData(
+        0, 0, canvas.width, canvas.height
+      );
+
+      const source = new Uint8ClampedArray(pixels.data);
+      const data = pixels.data;
+
+      const w = canvas.width;
+      const h = canvas.height;
+
+      const strength = amount / 100;
+
+      for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+
+          const i = (y * w + x) * 4;
+
+          for (let c = 0; c < 3; c++) {
+
+            const center = source[i + c];
+
+            const top = source[i - w * 4 + c];
+            const bottom = source[i + w * 4 + c];
+            const left = source[i - 4 + c];
+            const right = source[i + 4 + c];
+
+            const sharpened =
+              center * (1 + 4 * strength) -
+              (top + bottom + left + right) * strength;
+
+            data[i + c] = Math.max(
+              0,
+              Math.min(255, sharpened)
+            );
+          }
+        }
+      }
+
+      ctx.putImageData(pixels, 0, 0);
+    }
+
+    canvas.toBlob(function(blob) {
+      if (!blob) {
+        status.textContent = "Gagal memproses foto";
+        processBtn.disabled = false;
+        return;
+      }
+
+      if (outputURL) {
+        URL.revokeObjectURL(outputURL);
+      }
+
+      outputURL = URL.createObjectURL(blob);
+
+      result.src = outputURL;
+      downloadBtn.disabled = false;
+
+      status.textContent =
+        `Selesai! ${canvas.width} x ${canvas.height}`;
+
+      processBtn.disabled = false;
+
+    }, "image/jpeg", 0.95);
+
+  } catch (error) {
+    status.textContent = "Error: " + error.message;
+    processBtn.disabled = false;
+  }
+});
+
+downloadBtn.addEventListener("click", function() {
+  if (!outputURL) return;
+
+  const a = document.createElement("a");
+
+  a.href = outputURL;
+  a.download = "DIKZ-HD-Photo.jpg";
+
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+</script>
+
+</body>
+  </html>
+  
